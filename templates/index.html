@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Contest Hunter</title>
+</head>
+<body>
+
+<h1>現在検出局</h1>
+
+<table border="1">
+<thead>
+<tr>
+<th>Callsign</th>
+<th>Last Seen</th>
+</tr>
+</thead>
+
+<tbody id="stations">
+</tbody>
+</table>
+
+<script>
+async function loadStations() {
+
+  const res = await fetch("/api/stations");
+  const data = await res.json();
+
+  let html = "";
+
+  for (const row of data) {
+    html += `
+      <tr>
+        <td>${row[0]}</td>
+        <td>${row[1]}</td>
+      </tr>
+    `;
+  }
+
+  document.getElementById("stations").innerHTML = html;
+}
+
+loadStations();
+
+setInterval(loadStations, 3000);
+</script>
+
+</body>
+</html>
