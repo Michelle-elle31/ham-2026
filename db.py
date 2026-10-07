@@ -2,18 +2,6 @@ import sqlite3
 
 DB = "data/contest.db"
 
-def init_db():
-    conn = sqlite3.connect(DB)
-
-    with open("schema.sql", "r") as f:
-        conn.executescript(f.read())
-
-    conn.commit()
-    conn.close()
-
-import sqlite3
-
-DB = "data/contest.db"
 
 def init_db():
     conn = sqlite3.connect(DB)
@@ -50,7 +38,7 @@ def get_stations():
 
     cur.execute(
         """
-        SELECT callsign,last_seen
+        SELECT callsign, last_seen
         FROM stations
         ORDER BY id DESC
         LIMIT 50
