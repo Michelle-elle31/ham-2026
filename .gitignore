@@ -7,3 +7,9 @@ __pycache__/
 data/*.db
  
 chunk.wav
+
+*.wav
+recordings/
+
+recordings/
+
