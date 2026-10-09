@@ -16,6 +16,8 @@
 <thead>
 <tr>
 <th>Callsign</th>
+<th>Freq</th>
+<th>Band</th>
 <th>Last Seen</th>
 </tr>
 </thead>
@@ -33,13 +35,33 @@ async function loadStations() {
   let html = "";
 
   for (const row of data) {
-    html += `
-      <tr>
-        <td>${row[0]}</td>
-        <td>${row[1]}</td>
-      </tr>
-    `;
+
+  let band = "?";
+
+  if (row[1] !== null) {
+
+    if (row[1] >= 430 && row[1] < 440) {
+      band = "430MHz";
+    }
+
+    else if (row[1] >= 144 && row[1] < 146) {
+      band = "144MHz";
+    }
+
+    else if (row[1] >= 50 && row[1] < 54) {
+      band = "50MHz";
+    }
   }
+
+  html += `
+    <tr>
+      <td>${row[0]}</td>
+      <td>${row[1] ?? ""}</td>
+      <td>${band}</td>
+      <td>${row[2]}</td>
+    </tr>
+  `;
+}
 
   document.getElementById("stations").innerHTML = html;
 }
