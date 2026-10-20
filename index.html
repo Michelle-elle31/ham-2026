@@ -90,6 +90,16 @@
       transition: height 0.15s ease; overflow-y: auto;
     }
 
+    /* URLハイパーリンク表示用のプレビュー領域 */
+    .memo-preview {
+      width: 100%; min-height: 58px; padding: 10px; border: 1px solid var(--border);
+      border-radius: 6px; box-sizing: border-box; font-size: 15px; line-height: 1.4;
+      background: white; white-space: pre-wrap; word-break: break-all; cursor: text;
+    }
+    .memo-preview a {
+      color: #2563eb; text-decoration: underline; word-break: break-all;
+    }
+
     .memo-expand-btn {
       align-self: flex-end; background: transparent; color: #6b7280;
       border: none; font-size: 12px; padding: 2px 6px; cursor: pointer; margin-top: 2px;
@@ -452,6 +462,19 @@
       }
     }
 
+    // URLを自動検出して <a> タグに変換するヘルパー関数
+    function linkify(text) {
+      if (!text) return '';
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      const escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped.replace(urlRegex, (url) => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${url}</a>`;
+      });
+    }
+
     function createItemElement(id) {
       const div = document.createElement('div');
       div.className = 'timeline-item';
@@ -487,7 +510,6 @@
       handleDesk.className = 'drag-handle drag-handle-desktop';
       handleDesk.textContent = '☰';
 
-      // 開始時間・終了時間入力コンテナ
       const timeBox = document.createElement('div');
       timeBox.className = 'time-range-box';
 
@@ -522,6 +544,23 @@
       memoInput.className = 'item-memo';
       memoInput.rows = 2;
       memoInput.placeholder = '移動地（Park-ID/運用周波数など）...';
+      memoInput.style.display = 'none'; // 通常時はプレビュー表示
+
+      const memoPreview = document.createElement('div');
+      memoPreview.className = 'memo-preview';
+
+      // プレビュー領域クリックで入力編集モードへ移行
+      memoPreview.onclick = () => {
+        memoPreview.style.display = 'none';
+        memoInput.style.display = 'block';
+        memoInput.focus();
+      };
+
+      memoInput.addEventListener('blur', () => {
+        memoInput.style.display = 'none';
+        memoPreview.style.display = 'block';
+        memoPreview.innerHTML = linkify(memoInput.value) || '<span style="color:#9ca3af">移動地（Park-ID/運用周波数など）...</span>';
+      });
 
       const expandBtn = document.createElement('button');
       expandBtn.className = 'memo-expand-btn';
@@ -532,6 +571,11 @@
         expanded = !expanded;
         expandBtn.textContent = expanded ? '▲ たたむ' : '▼ すべて表示';
         autoResizeTextarea(memoInput, expanded);
+        if (expanded) {
+          memoPreview.style.maxHeight = 'none';
+        } else {
+          memoPreview.style.maxHeight = '';
+        }
       };
 
       memoInput.addEventListener('input', () => {
@@ -547,7 +591,7 @@
         if (files.length) { e.preventDefault(); processAndSaveImages(id, files); }
       });
 
-      memoContainer.append(memoInput, expandBtn);
+      memoContainer.append(memoInput, memoPreview, expandBtn);
 
       const actionsDesk = document.createElement('div');
       actionsDesk.className = 'item-actions item-actions-desktop';
@@ -578,10 +622,14 @@
       const timeInput = el.querySelector('.item-time');
       const endTimeInput = el.querySelector('.item-endtime');
       const memoInput = el.querySelector('.item-memo');
+      const memoPreview = el.querySelector('.memo-preview');
 
       if (document.activeElement !== timeInput) timeInput.value = data.time || '';
       if (document.activeElement !== endTimeInput) endTimeInput.value = data.endTime || '';
-      if (document.activeElement !== memoInput) memoInput.value = data.memo || '';
+      if (document.activeElement !== memoInput) {
+        memoInput.value = data.memo || '';
+        memoPreview.innerHTML = linkify(data.memo) || '<span style="color:#9ca3af">移動地（Park-ID/運用周波数など）...</span>';
+      }
 
       renderImages(el, id);
     }
