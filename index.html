@@ -92,9 +92,15 @@
 
     /* URLハイパーリンク表示用のプレビュー領域 */
     .memo-preview {
-      width: 100%; min-height: 58px; padding: 10px; border: 1px solid var(--border);
+      width: 100%; padding: 10px; border: 1px solid var(--border);
       border-radius: 6px; box-sizing: border-box; font-size: 15px; line-height: 1.4;
       background: white; white-space: pre-wrap; word-break: break-all; cursor: text;
+      transition: max-height 0.15s ease;
+    }
+    /* たたたんでいる状態のスタイル */
+    .memo-preview.collapsed {
+      max-height: 58px;
+      overflow: hidden;
     }
     .memo-preview a {
       color: #2563eb; text-decoration: underline; word-break: break-all;
@@ -547,7 +553,7 @@
       memoInput.style.display = 'none'; // 通常時はプレビュー表示
 
       const memoPreview = document.createElement('div');
-      memoPreview.className = 'memo-preview';
+      memoPreview.className = 'memo-preview collapsed'; // 初期状態はたたむ
 
       // プレビュー領域クリックで入力編集モードへ移行
       memoPreview.onclick = () => {
@@ -570,11 +576,13 @@
       expandBtn.onclick = () => {
         expanded = !expanded;
         expandBtn.textContent = expanded ? '▲ たたむ' : '▼ すべて表示';
+        
+        // textareaとpreviewの両方の展開状態を切り替え
         autoResizeTextarea(memoInput, expanded);
         if (expanded) {
-          memoPreview.style.maxHeight = 'none';
+          memoPreview.classList.remove('collapsed');
         } else {
-          memoPreview.style.maxHeight = '';
+          memoPreview.classList.add('collapsed');
         }
       };
 
