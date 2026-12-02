@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>POTA CW長野県一斉移動 (リアルタイム共有版)</title>
+  <style>
+    :root {
+      --bg-color: #f4f6f8;
+      --card-bg: #ffffff;
+      --primary: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --text: #1f2937;
+      --border: #e5e7eb;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text);
+      margin: 0;
+      padding: 12px;
+    }
+
+    .container { max-width: 800px; margin: 0 auto; }
+
+    #authModal {
+      position: fixed; inset: 0; background: rgba(244, 246, 248, 0.95);
+      display: flex; align-items: center; justify-content: center; z-index: 9999;
+    }
+
+    .auth-card {
+      background: #ffffff; padding: 24px; border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15); text-align: center; max-width: 320px; width: 90%;
+    }
+
+    .auth-card input[type="password"] {
+      width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 16px; box-sizing: border-box;
+    }
+
+    .auth-card button { width: 100%; padding: 10px; }
+    .auth-error { color: var(--danger); font-size: 13px; margin-top: 8px; display: none; }
+    #mainApp { display: none; }
+
+    .card {
+      background: var(--card-bg); border-radius: 12px; padding: 16px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); margin-bottom: 16px;
+    }
+
+    h1 { font-size: 1.4rem; margin-top: 0; margin-bottom: 8px; }
+
+    .header-top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+
+    .view-mode-selector {
+      display: flex; gap: 4px; background: #e5e7eb; padding: 3px; border-radius: 8px;
+    }
+    .view-mode-btn {
+      background: transparent; color: #4b5563; border: none; padding: 4px 8px;
+      font-size: 12px; border-radius: 6px; cursor: pointer; font-weight: normal;
+    }
+    .view-mode-btn.active {
+      background: white; color: var(--primary); font-weight: bold;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .share-box { display: flex; gap: 8px; margin-bottom: 12px; }
+    .share-box input { flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+
+    .backup-box {
+      display: flex; gap: 8px; margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border); flex-wrap: wrap; align-items: center;
+    }
+
+    input[type="text"], input[type="time"], textarea {
+      padding: 10px; border: 1px solid var(--border); border-radius: 6px; box-sizing: border-box; font-size: 15px;
+    }
+
+    .memo-container {
+      position: relative; display: flex; flex-direction: column; width: 100%;
+    }
+
+    .item-memo {
+      width: 100%; min-height: 58px; resize: vertical; line-height: 1.4;
+      transition: height 0.15s ease; overflow-y: auto;
+    }
+
+    /* URLハイパーリンク表示用のプレビュー領域 */
+    .memo-preview {
+      width: 100%; padding: 10px; border: 1px solid var(--border);
+      border-radius: 6px; box-sizing: border-box; font-size: 15px; line-height: 1.4;
+      background: white; white-space: pre-wrap; word-break: break-all; cursor: text;
+      transition: max-height 0.15s ease;
+    }
+    /* たたたんでいる状態のスタイル */
+    .memo-preview.collapsed {
+      max-height: 58px;
+      overflow: hidden;
+    }
+    .memo-preview a {
+      color: #2563eb; text-decoration: underline; word-break: break-all;
+    }
+
+    .memo-expand-btn {
+      align-self: flex-end; background: transparent; color: #6b7280;
+      border: none; font-size: 12px; padding: 2px 6px; cursor: pointer; margin-top: 2px;
+    }
+    .memo-expand-btn:hover { color: var(--primary); }
+
+    button {
+      background-color: var(--primary); color: white; border: none; padding: 10px 14px;
+      border-radius: 6px; cursor: pointer; font-weight: bold; white-space: nowrap;
+    }
+
+    .btn-secondary { background-color: #6b7280; }
+    .btn-success { background-color: var(--success); }
+    .btn-danger { background-color: var(--danger); }
+
+    .day-tabs-container {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 15px; border-bottom: 2px solid var(--border); padding-bottom: 8px;
+    }
+
+    .day-tabs { display: flex; gap: 8px; overflow-x: auto; }
+    .tab-btn { background-color: #e5e7eb; color: var(--text); border-radius: 20px; padding: 8px 16px; font-weight: normal; }
+    .tab-btn.active { background-color: var(--primary); color: white; font-weight: bold; }
+
+    /* 時間入力用レイアウト */
+    .time-range-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: center;
+    }
+    .time-range-box input[type="time"] {
+      width: 100%;
+      padding: 6px;
+      font-size: 14px;
+    }
+    .time-separator {
+      font-size: 12px;
+      color: #6b7280;
+      line-height: 1;
+    }
+
+    .timeline-item {
+      display: grid; grid-template-columns: 28px 125px 1fr 40px; gap: 8px;
+      align-items: flex-start; padding: 10px 8px; border: 1px solid var(--border);
+      border-radius: 8px; margin-bottom: 10px; background: white;
+    }
+
+    .item-header-mobile { display: none; }
+    .drag-handle { text-align: center; color: #9ca3af; font-size: 20px; cursor: grab; user-select: none; margin-top: 8px; }
+    .status-bar { font-size: 12px; color: #6b7280; margin-top: 10px; }
+
+    .item-actions { display: flex; flex-direction: column; gap: 6px; }
+    .item-actions button { padding: 6px 8px; }
+    .btn-image { background-color: #0ea5e9; }
+
+    .item-images { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .item-images:empty { display: none; }
+
+    .thumb {
+      position: relative; width: 96px; height: 96px; border-radius: 6px;
+      overflow: hidden; border: 1px solid var(--border); background: #f9fafb;
+    }
+
+    .thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+    .thumb .thumb-remove {
+      position: absolute; top: 2px; right: 2px; padding: 0 6px; font-size: 12px;
+      border-radius: 10px; background: rgba(0,0,0,0.6); color: white; border: none; cursor: pointer;
+    }
+
+    #lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none;
+      align-items: center; justify-content: center; z-index: 10000; cursor: zoom-out;
+    }
+
+    #lightbox img { max-width: 95vw; max-height: 95vh; }
+
+    .bottom-controls { display: flex; gap: 10px; margin-top: 15px; }
+
+    /* --- レスポンシブ (自動判定 / 幅600px以下) --- */
+    @media (max-width: 600px) {
+      body.mode-auto .timeline-item {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        padding: 12px;
+      }
+      body.mode-auto .item-header-mobile {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+        background: #f8fafc;
+        padding: 4px 8px;
+        border-radius: 6px;
+      }
+      body.mode-auto .drag-handle-desktop,
+      body.mode-auto .item-actions-desktop {
+        display: none;
+      }
+      body.mode-auto .time-range-box {
+        flex-direction: row;
+        width: 100%;
+        margin-bottom: 4px;
+      }
+      body.mode-auto .time-range-box input[type="time"] {
+        flex: 1;
+      }
+      body.mode-auto .item-images {
+        grid-column: 1 / -1;
+      }
+      body.mode-auto .backup-box button {
+        flex: 1 1 auto;
+      }
+    }
+
+    /* --- スマホ強制表示モード --- */
+    body.mode-mobile .timeline-item {
+      grid-template-columns: 1fr !important;
+      gap: 6px !important;
+      padding: 12px !important;
+    }
+    body.mode-mobile .item-header-mobile {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      margin-bottom: 6px !important;
+      background: #f8fafc !important;
+      padding: 4px 8px !important;
+      border-radius: 6px !important;
+    }
+    body.mode-mobile .drag-handle-desktop,
+    body.mode-mobile .item-actions-desktop {
+      display: none !important;
+    }
+    body.mode-mobile .time-range-box {
+      flex-direction: row !important;
+      width: 100% !important;
+      margin-bottom: 4px !important;
+    }
+    body.mode-mobile .time-range-box input[type="time"] {
+      flex: 1 !important;
+    }
+    body.mode-mobile .item-images {
+      grid-column: 1 / -1 !important;
+    }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
+    import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB0s8xdNPGiK3IJSXUdCZ_Q3-giH60zpSE",
+      authDomain: "hamcw-5d34f.firebaseapp.com",
+      projectId: "hamcw-5d34f",
+      storageBucket: "hamcw-5d34f.firebasestorage.app",
+      messagingSenderId: "94101991794",
+      appId: "1:94101991794:web:ce0cba6ee11784f9d6adeb"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const SECRET_PASSWORD = "pota2026";
+    let roomId = "";
+    let itemsData = {};
+    let currentDay = 1;
+    let isDragging = false;
+    let imageTargetId = null;
+
+    window.verifyPassword = function() {
+      const inputPass = document.getElementById('passwordInput').value;
+      if (inputPass === SECRET_PASSWORD) {
+        sessionStorage.setItem('app_authenticated', 'true');
+        unlockApp();
+      } else {
+        document.getElementById('authError').style.display = 'block';
+      }
+    };
+
+    function unlockApp() {
+      document.getElementById('authModal').style.display = 'none';
+      document.getElementById('mainApp').style.display = 'block';
+      initApp();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedMode = localStorage.getItem('view_mode') || 'auto';
+      setViewMode(savedMode);
+
+      if (sessionStorage.getItem('app_authenticated') === 'true') {
+        unlockApp();
+      }
+    });
+
+    window.setViewMode = function(mode) {
+      document.body.classList.remove('mode-auto', 'mode-pc', 'mode-mobile');
+      document.body.classList.add(`mode-${mode}`);
+      localStorage.setItem('view_mode', mode);
+
+      document.querySelectorAll('.view-mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+    };
+
+    function getRoomId() {
+      const FIXED_ROOM_ID = '74gjqijh';
+      if (window.location.hash !== '#' + FIXED_ROOM_ID) {
+        history.replaceState(null, '', '#' + FIXED_ROOM_ID);
+      }
+      return FIXED_ROOM_ID;
+    }
+
+    function initApp() {
+      roomId = getRoomId();
+      document.getElementById('shareUrl').value = window.location.href;
+
+      document.getElementById('imageFile').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (imageTargetId && files.length) processAndSaveImages(imageTargetId, files);
+        e.target.value = '';
+      });
+
+      const itemsCol = collection(db, "rooms", roomId, "items");
+      onSnapshot(itemsCol, (snapshot) => {
+        const isEditing = !!document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+        
+        snapshot.forEach((docSnap) => {
+          itemsData[docSnap.id] = docSnap.data();
+        });
+
+        const currentDocIds = new Set(snapshot.docs.map(d => d.id));
+        Object.keys(itemsData).forEach(id => {
+          if (!currentDocIds.has(id)) delete itemsData[id];
+        });
+
+        document.getElementById('status').innerText = 'リアルタイム同期中 (' + new Date().toLocaleTimeString() + ')';
+        
+        if (!isEditing && !isDragging) {
+          renderAll();
+        }
+      }, (err) => {
+        document.getElementById('status').innerText = '接続エラー: 設定または通信状態を確認してください';
+      });
+
+      initSortable();
+    }
+
+    function renderAll() {
+      renderTabs();
+      if (isDragging) return;
+      const timelineEl = document.getElementById('timeline');
+      const ids = sortedIdsForDay(currentDay);
+      const idSet = new Set(ids);
+
+      Array.from(timelineEl.children).forEach(el => {
+        if (!idSet.has(el.id)) el.remove();
+      });
+
+      ids.forEach(id => {
+        let el = document.getElementById(id);
+        if (!el) {
+          el = createItemElement(id);
+        } else {
+          syncItemElement(el, id);
+        }
+        timelineEl.appendChild(el);
+      });
+    }
+
+    function sortedIdsForDay(day) {
+      return Object.entries(itemsData)
+        .filter(([_, item]) => item.day === day)
+        .sort((a, b) => (a[1].order - b[1].order) || a[0].localeCompare(b[0]))
+        .map(([id]) => id);
+    }
+
+    function renderTabs() {
+      const dayTabsEl = document.getElementById('dayTabs');
+      let maxDay = Math.max(1, currentDay);
+      Object.values(itemsData).forEach(item => {
+        if (item.day > maxDay) maxDay = item.day;
+      });
+
+      dayTabsEl.innerHTML = '';
+      for (let i = 1; i <= maxDay; i++) {
+        const btn = document.createElement('button');
+        btn.className = `tab-btn ${i === currentDay ? 'active' : ''}`;
+        btn.innerText = `${i}日目`;
+        btn.onclick = () => switchDay(i);
+        dayTabsEl.appendChild(btn);
+      }
+
+      const addDayBtn = document.createElement('button');
+      addDayBtn.className = 'tab-btn';
+      addDayBtn.innerText = '+ 日を追加';
+      addDayBtn.onclick = () => switchDay(maxDay + 1);
+      dayTabsEl.appendChild(addDayBtn);
+    }
+
+    function switchDay(day) {
+      currentDay = day;
+      document.getElementById('timeline').innerHTML = '';
+      renderAll();
+    }
+
+    window.deleteCurrentDay = async function() {
+      if (!confirm(`${currentDay}日目のデータおよび予定をすべて削除してもよろしいですか？`)) return;
+
+      const batch = writeBatch(db);
+      
+      Object.entries(itemsData).forEach(([id, item]) => {
+        const itemRef = doc(db, "rooms", roomId, "items", id);
+        if (item.day === currentDay) {
+          batch.delete(itemRef);
+          delete itemsData[id];
+        } else if (item.day > currentDay) {
+          item.day -= 1;
+          batch.update(itemRef, { day: item.day });
+        }
+      });
+
+      await batch.commit();
+
+      if (currentDay > 1) {
+        currentDay -= 1;
+      }
+      
+      document.getElementById('timeline').innerHTML = '';
+      renderAll();
+      alert("選択された日を削除しました。");
+    };
+
+    function initSortable() {
+      const timelineEl = document.getElementById('timeline');
+      new Sortable(timelineEl, {
+        animation: 150,
+        handle: '.drag-handle',
+        onStart: () => { isDragging = true; },
+        onEnd: () => {
+          isDragging = false;
+          Array.from(timelineEl.children).forEach((child, index) => {
+            const item = itemsData[child.id];
+            if (item) {
+              item.order = index;
+            }
+          });
+        }
+      });
+    }
+
+    function autoResizeTextarea(textarea, isExpanded = false) {
+      if (isExpanded) {
+        textarea.style.height = 'auto';
+        textarea.style.height = (textarea.scrollHeight + 4) + 'px';
+      } else {
+        textarea.style.height = '58px';
+      }
+    }
+
+    // URLを自動検出して <a> タグに変換するヘルパー関数
+    function linkify(text) {
+      if (!text) return '';
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      const escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return escaped.replace(urlRegex, (url) => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${url}</a>`;
+      });
+    }
+
+    function createItemElement(id) {
+      const div = document.createElement('div');
+      div.className = 'timeline-item';
+      div.id = id;
+
+      const mobileHeader = document.createElement('div');
+      mobileHeader.className = 'item-header-mobile';
+
+      const handleMobile = document.createElement('div');
+      handleMobile.className = 'drag-handle';
+      handleMobile.textContent = '☰ ドラッグで並べ替え';
+
+      const mobileActions = document.createElement('div');
+      mobileActions.style.display = 'flex';
+      mobileActions.style.gap = '6px';
+
+      const imgBtnMob = document.createElement('button');
+      imgBtnMob.className = 'btn-image';
+      imgBtnMob.style.padding = '4px 8px';
+      imgBtnMob.textContent = '🖼 画像';
+      imgBtnMob.onclick = () => { imageTargetId = id; document.getElementById('imageFile').click(); };
+
+      const delBtnMob = document.createElement('button');
+      delBtnMob.className = 'btn-danger';
+      delBtnMob.style.padding = '4px 8px';
+      delBtnMob.textContent = '✕ 削除';
+      delBtnMob.onclick = () => removeItem(id);
+
+      mobileActions.append(imgBtnMob, delBtnMob);
+      mobileHeader.append(handleMobile, mobileActions);
+
+      const handleDesk = document.createElement('div');
+      handleDesk.className = 'drag-handle drag-handle-desktop';
+      handleDesk.textContent = '☰';
+
+      const timeBox = document.createElement('div');
+      timeBox.className = 'time-range-box';
+
+      const timeInput = document.createElement('input');
+      timeInput.type = 'time';
+      timeInput.className = 'item-time';
+      timeInput.title = '開始時間';
+      timeInput.addEventListener('input', () => {
+        if (!itemsData[id]) itemsData[id] = { day: currentDay, order: 0 };
+        itemsData[id].time = timeInput.value;
+      });
+
+      const timeSep = document.createElement('span');
+      timeSep.className = 'time-separator';
+      timeSep.textContent = '～';
+
+      const endTimeInput = document.createElement('input');
+      endTimeInput.type = 'time';
+      endTimeInput.className = 'item-endtime';
+      endTimeInput.title = '終了時間';
+      endTimeInput.addEventListener('input', () => {
+        if (!itemsData[id]) itemsData[id] = { day: currentDay, order: 0 };
+        itemsData[id].endTime = endTimeInput.value;
+      });
+
+      timeBox.append(timeInput, timeSep, endTimeInput);
+
+      const memoContainer = document.createElement('div');
+      memoContainer.className = 'memo-container';
+
+      const memoInput = document.createElement('textarea');
+      memoInput.className = 'item-memo';
+      memoInput.rows = 2;
+      memoInput.placeholder = '移動地（Park-ID/運用周波数など）...';
+      memoInput.style.display = 'none'; // 通常時はプレビュー表示
+
+      const memoPreview = document.createElement('div');
+      memoPreview.className = 'memo-preview collapsed'; // 初期状態はたたむ
+
+      // プレビュー領域クリックで入力編集モードへ移行
+      memoPreview.onclick = () => {
+        memoPreview.style.display = 'none';
+        memoInput.style.display = 'block';
+        memoInput.focus();
+      };
+
+      memoInput.addEventListener('blur', () => {
+        memoInput.style.display = 'none';
+        memoPreview.style.display = 'block';
+        memoPreview.innerHTML = linkify(memoInput.value) || '<span style="color:#9ca3af">移動地（Park-ID/運用周波数など）...</span>';
+      });
+
+      const expandBtn = document.createElement('button');
+      expandBtn.className = 'memo-expand-btn';
+      expandBtn.textContent = '▼ すべて表示';
+      let expanded = false;
+
+      expandBtn.onclick = () => {
+        expanded = !expanded;
+        expandBtn.textContent = expanded ? '▲ たたむ' : '▼ すべて表示';
+        
+        // textareaとpreviewの両方の展開状態を切り替え
+        autoResizeTextarea(memoInput, expanded);
+        if (expanded) {
+          memoPreview.classList.remove('collapsed');
+        } else {
+          memoPreview.classList.add('collapsed');
+        }
+      };
+
+      memoInput.addEventListener('input', () => {
+        if (!itemsData[id]) itemsData[id] = { day: currentDay, order: 0 };
+        itemsData[id].memo = memoInput.value;
+        if (expanded) {
+          autoResizeTextarea(memoInput, true);
+        }
+      });
+
+      memoInput.addEventListener('paste', (e) => {
+        const files = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith('image/'));
+        if (files.length) { e.preventDefault(); processAndSaveImages(id, files); }
+      });
+
+      memoContainer.append(memoInput, memoPreview, expandBtn);
+
+      const actionsDesk = document.createElement('div');
+      actionsDesk.className = 'item-actions item-actions-desktop';
+
+      const imageBtn = document.createElement('button');
+      imageBtn.className = 'btn-image';
+      imageBtn.textContent = '🖼';
+      imageBtn.onclick = () => { imageTargetId = id; document.getElementById('imageFile').click(); };
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'btn-danger';
+      removeBtn.textContent = '✕';
+      removeBtn.onclick = () => removeItem(id);
+
+      actionsDesk.append(imageBtn, removeBtn);
+
+      const imagesEl = document.createElement('div');
+      imagesEl.className = 'item-images';
+
+      div.append(mobileHeader, handleDesk, timeBox, memoContainer, actionsDesk, imagesEl);
+      syncItemElement(div, id);
+      return div;
+    }
+
+    function syncItemElement(el, id) {
+      const data = itemsData[id];
+      if (!data) return;
+      const timeInput = el.querySelector('.item-time');
+      const endTimeInput = el.querySelector('.item-endtime');
+      const memoInput = el.querySelector('.item-memo');
+      const memoPreview = el.querySelector('.memo-preview');
+
+      if (document.activeElement !== timeInput) timeInput.value = data.time || '';
+      if (document.activeElement !== endTimeInput) endTimeInput.value = data.endTime || '';
+      if (document.activeElement !== memoInput) {
+        memoInput.value = data.memo || '';
+        memoPreview.innerHTML = linkify(data.memo) || '<span style="color:#9ca3af">移動地（Park-ID/運用周波数など）...</span>';
+      }
+
+      renderImages(el, id);
+    }
+
+    function renderImages(el, id) {
+      const imagesEl = el.querySelector('.item-images');
+      const images = itemsData[id]?.images || [];
+      imagesEl.innerHTML = '';
+
+      images.forEach((imgObj, idx) => {
+        const thumb = document.createElement('div');
+        thumb.className = 'thumb';
+
+        const img = document.createElement('img');
+        img.src = imgObj.url;
+        img.onclick = () => openLightbox(imgObj.url);
+
+        const rm = document.createElement('button');
+        rm.className = 'thumb-remove';
+        rm.textContent = '✕';
+        rm.onclick = () => removeImage(id, idx);
+
+        thumb.append(img, rm);
+        imagesEl.appendChild(thumb);
+      });
+    }
+
+    function openLightbox(src) {
+      const lb = document.getElementById('lightbox');
+      lb.querySelector('img').src = src;
+      lb.style.display = 'flex';
+    }
+
+    window.saveAllItems = async function() {
+      try {
+        const batch = writeBatch(db);
+        
+        const timelineEl = document.getElementById('timeline');
+        Array.from(timelineEl.children).forEach((child, index) => {
+          if (itemsData[child.id]) {
+            itemsData[child.id].order = index;
+          }
+        });
+
+        Object.entries(itemsData).forEach(([id, item]) => {
+          const itemRef = doc(db, "rooms", roomId, "items", id);
+          batch.set(itemRef, item, { merge: true });
+        });
+
+        await batch.commit();
+        alert("変更内容を保存・送信しました！");
+      } catch (err) {
+        console.error("保存失敗:", err);
+        alert("保存に失敗しました。接続状態を確認してください。");
+      }
+    };
+
+    window.addItem = function() {
+      const newItemId = 'item_' + Date.now();
+      const orders = Object.values(itemsData).filter(i => i.day === currentDay).map(i => i.order);
+      itemsData[newItemId] = {
+        time: '09:00',
+        endTime: '',
+        memo: '',
+        day: currentDay,
+        order: orders.length ? Math.max(...orders) + 1 : 0,
+        images: []
+      };
+      
+      const timelineEl = document.getElementById('timeline');
+      const el = createItemElement(newItemId);
+      timelineEl.appendChild(el);
+    };
+
+    async function removeItem(id) {
+      if (!confirm('この予定を削除しますか？')) return;
+      delete itemsData[id];
+      const el = document.getElementById(id);
+      if (el) el.remove();
+      await deleteDoc(doc(db, "rooms", roomId, "items", id));
+    }
+
+    async function processAndSaveImages(id, files) {
+      const currentImages = itemsData[id]?.images || [];
+      const newImages = [];
+
+      for (const file of files) {
+        try {
+          const dataUrl = await resizeImage(file, 800, 800);
+          newImages.push({ url: dataUrl, name: file.name });
+        } catch (e) {
+          console.error("画像読み込みエラー:", e);
+        }
+      }
+
+      itemsData[id].images = [...currentImages, ...newImages];
+      const el = document.getElementById(id);
+      if (el) renderImages(el, id);
+    }
+
+    function resizeImage(file, maxWidth, maxHeight) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth || height > maxHeight) {
+              if (width / height > maxWidth / maxHeight) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+              } else {
+                width = Math.round((width * maxHeight) / height);
+                height = maxHeight;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function removeImage(id, idx) {
+      if (!confirm('画像を削除しますか？')) return;
+      const currentImages = itemsData[id]?.images || [];
+      itemsData[id].images = currentImages.filter((_, i) => i !== idx);
+      const el = document.getElementById(id);
+      if (el) renderImages(el, id);
+    }
+
+    window.exportData = function() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(itemsData, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `pota_backup_${roomId}_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    };
+
+    window.importData = function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const importedData = JSON.parse(e.target.result);
+          if (typeof importedData !== 'object') throw new Error("形式が正しくありません");
+
+          if (!confirm("現在のデータをバックアップデータで上書きしますか？")) return;
+
+          const batch = writeBatch(db);
+          Object.entries(importedData).forEach(([id, item]) => {
+            const itemRef = doc(db, "rooms", roomId, "items", id);
+            batch.set(itemRef, item);
+          });
+          await batch.commit();
+          alert("復元が完了しました！");
+        } catch (err) {
+          alert("ファイルの読み込みに失敗しました。正しいJSONファイルを選択してください。");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    };
+
+    window.copyShareUrl = function() {
+      const copyText = document.getElementById("shareUrl");
+      copyText.select();
+      navigator.clipboard.writeText(copyText.value);
+      alert("共有用URLをコピーしました！メンバーに転送してください。");
+    };
+  </script>
+</head>
+<body class="mode-auto">
+
+<div id="authModal">
+  <div class="auth-card">
+    <h2>パスワード認証</h2>
+    <p style="font-size: 13px; color: #6b7280; margin-bottom: 16px;">
+      共同編集画面を開くには合言葉を入力してください。
+    </p>
+    <input type="password" id="passwordInput" placeholder="パスワードを入力" onkeydown="if(event.key==='Enter') verifyPassword()">
+    <button onclick="verifyPassword()">送信</button>
+    <div id="authError" class="auth-error">パスワードが間違っています</div>
+  </div>
+</div>
+
+<div class="container" id="mainApp">
+  <div class="card">
+    <div class="header-top">
+      <h1>POTA CW長野県一斉移動</h1>
+      <div class="view-mode-selector">
+        <button class="view-mode-btn active" data-mode="auto" onclick="setViewMode('auto')">🔄 自動</button>
+        <button class="view-mode-btn" data-mode="pc" onclick="setViewMode('pc')">💻 PC</button>
+        <button class="view-mode-btn" data-mode="mobile" onclick="setViewMode('mobile')">📱 スマホ</button>
+      </div>
+    </div>
+    <p style="font-size: 13px; color: #4b5563; margin-bottom: 12px;">
+      このページのURLを参加者に共有すると、誰でもリアルタイムで共同編集できます。
+    </p>
+    
+    <div class="share-box">
+      <input type="text" id="shareUrl" readonly>
+      <button onclick="copyShareUrl()">URLをコピー</button>
+    </div>
+
+    <div class="backup-box">
+      <button onclick="saveAllItems()" class="btn-success">💾 変更を保存</button>
+      <button onclick="exportData()" class="btn-secondary">📥 バックアップ保存</button>
+      <button onclick="document.getElementById('restoreFile').click()" class="btn-secondary">📤 リストア(復元)</button>
+      <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+
+    <div class="status-bar" id="status">同期状態: 接続中...</div>
+  </div>
+
+  <div class="card">
+    <div class="day-tabs-container">
+      <div class="day-tabs" id="dayTabs"></div>
+      <button onclick="deleteCurrentDay()" class="btn-danger" style="font-size: 12px; padding: 6px 10px;">この日を削除</button>
+    </div>
+    <div id="timeline"></div>
+    <div class="bottom-controls">
+      <button onclick="addItem()" style="flex: 1;">+ 予定を追加</button>
+      <button onclick="saveAllItems()" class="btn-success" style="flex: 1;">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" onclick="this.style.display='none'"><img alt=""></div>
+<input type="file" id="imageFile" accept="image/*" multiple style="display:none">
+
+</body>
+</html>
